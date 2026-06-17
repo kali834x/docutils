@@ -294,6 +294,26 @@ class ImagesTestCase(unittest.TestCase):
         rv = self.translator.prepare_svg(svg_sample, nodes.image(), atts)
         self.assertEqual(rv, '<svg style="width: 3em; no-colon: ;" />')
 
+    def test_embed_respects_file_insertion_enabled(self):
+        # ``:loading: embed`` reads a local file; honour the
+        # "file_insertion_enabled" setting like the other file-reading code.
+        svg_path = (DATA_ROOT / 'circle.svg').as_posix()
+        data = f'.. image:: {svg_path}\n   :loading: embed\n'
+        base = {'stylesheet_path': '', '_disable_config': True}
+        # disabled: the file must not be read, link instead of embed
+        result = core.publish_string(
+            data, writer=html5_polyglot.Writer(),
+            settings_overrides={**base, 'file_insertion_enabled': False,
+                                'report_level': 5}).decode()
+        self.assertNotIn('<circle', result)
+        self.assertIn(f'src="{svg_path}"', result)
+        # enabled (the default): the SVG is embedded
+        result = core.publish_string(
+            data, writer=html5_polyglot.Writer(),
+            settings_overrides={**base, 'file_insertion_enabled': True,
+                                'report_level': 5}).decode()
+        self.assertIn('<circle', result)
+
 
 if __name__ == '__main__':
     unittest.main()
